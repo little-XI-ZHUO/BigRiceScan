@@ -53,9 +53,11 @@ Put a "BigRiceScan" shortcut on my desktop when done.
 
 ## 스크린샷
 
-| 자산 매핑과 위험 열 | 내장 브라우저로 로그인 페이지 렌더링 |
+| 자산 매핑과 위험 열 | 내장 브라우저: IIS 사이트 |
 |:---:|:---:|
-| ![메인 창](../../docs/screenshot-main.png) | ![내장 브라우저](../../docs/screenshot-browser.png) |
+| ![메인 창](../../docs/screenshot-main.png) | ![내장 브라우저: IIS](../../docs/screenshot-iis.png) |
+
+![내장 브라우저: Oracle Application Server](../../docs/screenshot-oracle.png)
 
 ## 작동 방식
 

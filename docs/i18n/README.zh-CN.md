@@ -53,9 +53,11 @@ Put a "BigRiceScan" shortcut on my desktop when done.
 
 ## 界面
 
-| 资产测绘与风险列 | 内置浏览器渲染登录页 |
+| 资产测绘与风险列 | 内置浏览器：IIS 站点 |
 |:---:|:---:|
-| ![主界面](../../docs/screenshot-main.png) | ![内置浏览器](../../docs/screenshot-browser.png) |
+| ![主界面](../../docs/screenshot-main.png) | ![内置浏览器渲染 IIS 站点](../../docs/screenshot-iis.png) |
+
+![内置浏览器渲染 Oracle 应用服务器](../../docs/screenshot-oracle.png)
 
 ## 工作原理
 

@@ -53,9 +53,11 @@ Put a "BigRiceScan" shortcut on my desktop when done.
 
 ## スクリーンショット
 
-| 資産マッピングとリスク列 | 内蔵ブラウザによるログインページ表示 |
+| 資産マッピングとリスク列 | 内蔵ブラウザ：IIS サイト |
 |:---:|:---:|
-| ![メインウィンドウ](../../docs/screenshot-main.png) | ![内蔵ブラウザ](../../docs/screenshot-browser.png) |
+| ![メインウィンドウ](../../docs/screenshot-main.png) | ![内蔵ブラウザ：IIS](../../docs/screenshot-iis.png) |
+
+![内蔵ブラウザ：Oracle Application Server](../../docs/screenshot-oracle.png)
 
 ## 仕組み
 
