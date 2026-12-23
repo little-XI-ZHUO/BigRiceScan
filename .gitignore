@@ -1,8 +1,5 @@
-# build output (dist/base/base.jar is tracked on purpose; the rest of dist/ is local)
+# build output
 dist/*
-!dist/base/
-dist/base/*
-!dist/base/base.jar
 build/
 out/
 target/

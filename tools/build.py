@@ -1,29 +1,26 @@
 """Build BigRiceScan.
 
 Steps:
-  1. get the base jar - from --base, from the build cache, or from BIGRICESCAN_BASE_JAR
-  2. compile src/main/java (JDK 8)
-  3. package: every base entry is copied byte-for-byte; only the manifest's Main-Class
-     changes, and com/bigricescan/*.class plus the brand icons are added
-  4. verify: all base entries must be identical, otherwise the build fails
-  5. assemble dist/ as a ready-to-run folder (jar, launcher, icon, dictionary example)
+  1. use the dependency jars shipped under lib/
+  2. compile every Java source under src/main/java (JDK 8)
+  3. package application classes, resources and dependencies into one JAR
+  4. assemble dist/ as a ready-to-run folder
 
-Needs only Python 3 and a JDK 8 (no third-party Python packages).
+Needs only Python 3 and a JDK 8. No network access, no downloads.
 
-usage: python -I tools/build.py [--base path/to/base.jar] [--skip-dist]
+usage: python -I tools/build.py [--skip-dist]
 """
-import hashlib
-import io
 import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, "src", "main", "java", "com", "bigricescan")
+SRC_ROOT = os.path.join(ROOT, "src", "main", "java")
+RES_ROOT = os.path.join(ROOT, "src", "main", "resources")
 ASSETS = os.path.join(ROOT, "assets")
+LIB = os.path.join(ROOT, "lib")
 DIST = os.path.join(ROOT, "dist")
 BUILD = os.path.join(DIST, "build")
 OUT_JAR = os.path.join(DIST, "BigRiceScan.jar")
@@ -31,9 +28,6 @@ OUT_JAR = os.path.join(DIST, "BigRiceScan.jar")
 APP_NAME = "BigRiceScan"
 VERSION = "1.0.0"
 MAIN_CLASS = "com.bigricescan.Launch"
-
-# Base jar: provided locally (env BIGRICESCAN_BASE_JAR, --base, or dist/base cache).
-BASE_SHA256 = "5661f72dc4f4a65202d74d10db65aeef8cc2bbb9cdadd651b552aaab70c89d9b"
 
 MANIFEST = ("Manifest-Version: 1.0\r\n"
             "Main-Class: %s\r\n"
@@ -46,49 +40,14 @@ def say(msg=""):
     print(msg, flush=True)
 
 
-def sha256(data):
-    return hashlib.sha256(data).hexdigest()
+def lib_jars():
+    if not os.path.isdir(LIB):
+        raise SystemExit("lib/ not found. It ships with the repository.")
+    jars = sorted(os.path.join(LIB, f) for f in os.listdir(LIB) if f.endswith(".jar"))
+    if not jars:
+        raise SystemExit("no jars under lib/")
+    return jars
 
-
-# ---------------------------------------------------------------- base jar
-
-def get_base(explicit):
-    if explicit:
-        with open(explicit, "rb") as fh:
-            data = fh.read()
-        check_base(data, explicit)
-        return data
-
-    env = os.environ.get("BIGRICESCAN_BASE_JAR")
-    if env and os.path.isfile(env):
-        with open(env, "rb") as fh:
-            data = fh.read()
-        check_base(data, env)
-        return data
-
-    cache_dir = os.path.join(DIST, "base")
-    if os.path.isdir(cache_dir):
-        for name in sorted(os.listdir(cache_dir)):
-            if name.lower().endswith(".jar"):
-                path = os.path.join(cache_dir, name)
-                with open(path, "rb") as fh:
-                    data = fh.read()
-                if sha256(data) == BASE_SHA256:
-                    say("base jar: cached " + path)
-                    return data
-                say("cached jar has a wrong hash, skipping: " + path)
-
-    raise SystemExit("cannot obtain the base jar.\n"
-                     "Put it in dist/base/, set BIGRICESCAN_BASE_JAR, or pass: --base <path>")
-
-
-def check_base(data, where):
-    got = sha256(data)
-    if got != BASE_SHA256:
-        raise SystemExit("%s is not the expected base jar\n  sha256 %s\n  expected %s" % (where, got, BASE_SHA256))
-
-
-# ---------------------------------------------------------------- compile
 
 def find_javac():
     cands = []
@@ -116,32 +75,27 @@ def javac_version(javac):
 
 
 def collect_sources():
-    """All Java sources under src/main/java, recursively, in a stable order."""
     out = []
-    for root, _, files in os.walk(os.path.join(ROOT, "src", "main", "java")):
+    for root, _, files in os.walk(SRC_ROOT):
         for f in sorted(files):
             if f.endswith(".java"):
                 out.append(os.path.join(root, f))
     return sorted(out)
 
 
-def compile_ext(javac):
+def compile_sources(javac, jars):
     classes = os.path.join(BUILD, "classes")
     if os.path.isdir(classes):
         shutil.rmtree(classes)
     os.makedirs(classes)
-    basejar = os.path.join(BUILD, "base.jar")
     sources = collect_sources()
-    base = [javac, "-encoding", "UTF-8", "-Xlint:-options", "-cp", basejar, "-d", classes]
-    jdk8 = javac_version(javac).startswith("javac 1.8")
-    flags = ["-source", "1.8", "-target", "1.8"] if jdk8 else ["--release", "8"]
-    r = subprocess.run(base + flags + sources, capture_output=True)
+    cp = os.pathsep.join(jars)
+    cmd = [javac, "-encoding", "UTF-8", "-Xlint:-options", "-nowarn",
+           "-source", "1.8", "-target", "1.8", "-cp", cp, "-d", classes] + sources
+    r = subprocess.run(cmd, capture_output=True)
     out = (r.stdout + r.stderr).decode("gbk" if os.name == "nt" else "utf-8", "replace")
     if r.returncode != 0:
         say(out)
-        if "javafx" in out:
-            say("javac cannot see JavaFX: use an Oracle/GraalJDK 8 build that bundles JavaFX, "
-                "or compile with JDK 8's own javac.")
         raise SystemExit("compilation failed")
     if out.strip():
         say(out.strip())
@@ -149,72 +103,55 @@ def compile_ext(javac):
     return classes
 
 
-# ---------------------------------------------------------------- package + verify
-
-def package(classes, pristine):
-    zin = zipfile.ZipFile(io.BytesIO(pristine))
-    out = io.BytesIO()
+def package(classes, jars):
+    out_path = os.path.join(BUILD, "app.jar")
     icons = os.path.join(ASSETS, "icons")
-    src_root = os.path.join(ROOT, "src", "main", "java")
-    # Class files we compiled ourselves. Their archive paths mirror the source tree,
-    # so com/webfinder/... and com/bigricescan/... both land where they belong.
-    own = {}
-    for root, _, files in os.walk(classes):
-        for f in sorted(files):
-            if f.endswith(".class"):
-                rel = os.path.relpath(os.path.join(root, f), classes).replace(os.sep, "/")
-                own[rel] = os.path.join(root, f)
-    with zipfile.ZipFile(out, "w") as zout:
-        for info in zin.infolist():
-            if info.filename == "META-INF/MANIFEST.MF":
-                zi = zipfile.ZipInfo(info.filename, date_time=info.date_time)
-                zi.compress_type = zipfile.ZIP_DEFLATED
-                zout.writestr(zi, MANIFEST.encode("utf-8"))
-                continue
-            if info.filename in own:
-                # Rebuilt from recovered source; replaces the upstream bytecode.
-                zout.write(own[info.filename], info.filename, compress_type=zipfile.ZIP_DEFLATED)
-                continue
-            zout.writestr(info, zin.read(info.filename), compress_type=info.compress_type)
-        for rel, path in sorted(own.items()):
-            if rel not in zin.namelist():
-                zout.write(path, rel, compress_type=zipfile.ZIP_DEFLATED)
+    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zout:
+        zout.writestr("META-INF/MANIFEST.MF", MANIFEST.encode("utf-8"))
+        for root, _, files in os.walk(classes):
+            for f in sorted(files):
+                if f.endswith(".class"):
+                    full = os.path.join(root, f)
+                    zout.write(full, os.path.relpath(full, classes).replace(os.sep, "/"))
+        for root, _, files in os.walk(RES_ROOT):
+            for f in sorted(files):
+                full = os.path.join(root, f)
+                zout.write(full, os.path.relpath(full, RES_ROOT).replace(os.sep, "/"))
+        for jar in jars:
+            with zipfile.ZipFile(jar) as zin:
+                for info in zin.infolist():
+                    if info.filename.endswith("/"):
+                        continue
+                    zout.writestr(info.filename, zin.read(info.filename))
         for f in sorted(os.listdir(icons)):
             if f.endswith(".png"):
-                zout.write(os.path.join(icons, f), "brand/" + f, compress_type=zipfile.ZIP_DEFLATED)
-    return out.getvalue()
+                zout.write(os.path.join(icons, f), "brand/" + f)
+    return out_path
 
 
-def verify(new, pristine):
-    a = zipfile.ZipFile(io.BytesIO(pristine))
-    b = zipfile.ZipFile(io.BytesIO(new))
-    old = {i.filename: (i.CRC, i.file_size) for i in a.infolist()}
-    newm = {i.filename: (i.CRC, i.file_size) for i in b.infolist()}
-    mf = "META-INF/MANIFEST.MF"
-    # Classes rebuilt from recovered source replace upstream bytecode by design.
-    rebuilt = {n for n in newm if n.startswith(("com/webfinder/", "com/bigricescan/"))}
-    checked = [n for n in old if n != mf and n not in rebuilt]
-    missing = [n for n in checked if n not in newm]
-    changed = [n for n in checked if n in newm and old[n] != newm[n]]
-    added = sorted(n for n in newm if n not in old)
-    bad = b.testzip()
-    ok = not missing and not changed and added and bad is None
-    say("base entries %d | checked %d | rebuilt %d | changed %d | missing %d"
-        % (len(old), len(checked), len(rebuilt), len(changed), len(missing)))
-    say("added by %s: %d files" % (APP_NAME, len(added)))
-    if not ok:
-        raise SystemExit("VERIFY FAILED missing=%s changed=%s corrupt=%s" % (missing, changed, bad))
+def verify(jar_path):
+    with zipfile.ZipFile(jar_path) as z:
+        names = set(z.namelist())
+        bad = z.testzip()
+    need = {"com/bigricescan/Launch.class",
+            "com/webfinder/portscan/PortScan.class",
+            "org/h2/Driver.class",
+            "org/jsoup/Jsoup.class",
+            "org/apache/http/client/HttpClient.class",
+            "com/alibaba/fastjson/JSON.class",
+            "META-INF/MANIFEST.MF",
+            "FXMLDocument.fxml"}
+    missing = sorted(need - names)
+    if bad or missing:
+        raise SystemExit("VERIFY FAILED missing=%s corrupt=%s" % (missing, bad))
+    say("verified %d entries" % len(names))
 
-
-# ---------------------------------------------------------------- dist folder
 
 LAUNCHER = """@echo off
 rem %(name)s launcher. Needs Java 8 (JDK or JRE that bundles JavaFX).
-rem The app writes its H2 result DB next to the jar, so the jar is run in place.
 setlocal
 set "DIR=%%~dp0"
 set "JAR=%%DIR%%%(jar)s"
-set "LOG=%%DIR%%%(name)s.log"
 if not exist "%%JAR%%" (
     echo [!] jar not found: "%%JAR%%"
     pause
@@ -231,23 +168,7 @@ if errorlevel 1 (
         exit /b 1
     )
 )
-rem javaw = no console window. The app's console output (db path, per-result lines,
-rem exceptions) is redirected to %(name)s.log instead.
-start "" /b "%%JAVAW%%" -jar "%%JAR%%" > "%%LOG%%" 2>&1
-endlocal
-"""
-
-SHORTCUT = """@echo off
-rem Create a desktop shortcut for %(name)s with its own icon.
-setlocal
-set "DIR=%%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%%DIR%%create-shortcut.ps1"
-if errorlevel 1 (
-    echo [!] shortcut not created
-    pause
-    exit /b 1
-)
-echo shortcut created on the desktop
+start "" /b "%%JAVAW%%" -jar "%%JAR%%"
 endlocal
 """
 
@@ -255,8 +176,7 @@ DICT_EXAMPLE = """# BigRiceScan 通用弱口令字典
 # 用法：把这个文件改名为 BigRiceScan-dict.txt，放在 BigRiceScan.jar 同目录，重启生效。
 #
 # 每行一组「用户名:口令」，会替换内置的 8 组通用口令（产品专属默认口令不受影响）。
-# max=N  通用字典最多试几组，默认 8。通用口令可能打到接了域账号的登录口，
-#        调大之前先确认目标没有账号锁定策略。
+# max=N  通用字典最多试几组，默认 8。
 #
 # max=20
 # admin:Company@2024
@@ -269,60 +189,13 @@ def assemble_dist():
     subs = {"name": APP_NAME, "jar": APP_NAME + ".jar"}
     with open(os.path.join(DIST, APP_NAME + ".bat"), "w", newline="") as fh:
         fh.write(LAUNCHER % subs)
-    with open(os.path.join(DIST, "create-shortcut.bat"), "w", newline="") as fh:
-        fh.write(SHORTCUT % subs)
     shutil.copy2(os.path.join(ROOT, "tools", "create-shortcut.ps1"), os.path.join(DIST, "create-shortcut.ps1"))
     with open(os.path.join(DIST, APP_NAME + "-dict.example.txt"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(DICT_EXAMPLE)
     shutil.copy2(os.path.join(ASSETS, APP_NAME + ".ico"), os.path.join(DIST, APP_NAME + ".ico"))
-    readme = os.path.join(ROOT, "README.md")
-    if os.path.isfile(readme):
-        shutil.copy2(readme, os.path.join(DIST, "README.md"))
-
-
-def main():
-    argv = sys.argv[1:]
-    explicit = None
-    skip_dist = False
-    i = 0
-    while i < len(argv):
-        if argv[i] == "--base" and i + 1 < len(argv):
-            explicit = argv[i + 1]
-            i += 2
-        elif argv[i] == "--skip-dist":
-            skip_dist = True
-            i += 1
-        else:
-            raise SystemExit("unknown argument: " + argv[i])
-    say("=== %s %s build ===" % (APP_NAME, VERSION))
-    pristine = get_base(explicit)
-    say("base sha256 " + sha256(pristine)[:16] + "  (%.1f MB)" % (len(pristine) / 1048576))
-
-    javac = find_javac()
-    say("javac: " + javac + "  [" + javac_version(javac) + "]")
-    os.makedirs(BUILD, exist_ok=True)
-    with open(os.path.join(BUILD, "base.jar"), "wb") as fh:
-        fh.write(pristine)
-    classes = compile_ext(javac)
-
-    data = package(classes, pristine)
-    if os.path.isfile(OUT_JAR):
-        os.remove(OUT_JAR)
-    with open(OUT_JAR, "wb") as fh:
-        fh.write(data)
-    verify(data, pristine)
-    say("jar %s  %.1f MB  sha256 %s" % (OUT_JAR, len(data) / 1048576, sha256(data)))
-    shutil.rmtree(BUILD)
-
-    if not skip_dist:
-        assemble_dist()
-        install_shortcut()
-        say("dist folder ready: " + DIST)
-    say("=== done ===")
 
 
 def install_shortcut():
-    """Drop a BigRiceScan shortcut on the desktop so the user just double-clicks it."""
     script = os.path.join(DIST, "create-shortcut.ps1")
     if not os.path.isfile(script):
         return
@@ -336,6 +209,39 @@ def install_shortcut():
             say("shortcut not created: " + out)
     except Exception as e:
         say("shortcut not created: " + str(e))
+
+
+def main():
+    argv = sys.argv[1:]
+    skip_dist = False
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--skip-dist":
+            skip_dist = True
+            i += 1
+        else:
+            raise SystemExit("unknown argument: " + argv[i])
+    say("=== %s %s build ===" % (APP_NAME, VERSION))
+    jars = lib_jars()
+    say("libraries: %d" % len(jars))
+
+    javac = find_javac()
+    say("javac: " + javac + "  [" + javac_version(javac) + "]")
+    os.makedirs(BUILD, exist_ok=True)
+    classes = compile_sources(javac, jars)
+    jar_path = package(classes, jars)
+    if os.path.isfile(OUT_JAR):
+        os.remove(OUT_JAR)
+    shutil.move(jar_path, OUT_JAR)
+    verify(OUT_JAR)
+    say("jar %s  %.1f MB" % (OUT_JAR, os.path.getsize(OUT_JAR) / 1048576))
+    shutil.rmtree(BUILD, ignore_errors=True)
+
+    if not skip_dist:
+        assemble_dist()
+        install_shortcut()
+        say("dist folder ready: " + DIST)
+    say("=== done ===")
 
 
 if __name__ == "__main__":
