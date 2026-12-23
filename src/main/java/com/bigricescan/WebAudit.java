@@ -62,7 +62,8 @@ final class WebAudit implements Runnable {
                 weak(root);
             }
         } catch (Exception e) {
-            // 单个目标出错不影响其它目标
+            // 单个目标出错不影响其它目标；记录下来便于排查
+            System.err.println("[audit] " + addr + " failed: " + e);
         } finally {
             boot.finish(row, info);
         }
@@ -115,7 +116,7 @@ final class WebAudit implements Runnable {
             }
         }
         if (low.contains("nacos")) {
-            nacosUsers("");
+            // Nacos 的未授权探测在 unauth() 里由规则表统一处理，这里只做识别
         }
     }
 

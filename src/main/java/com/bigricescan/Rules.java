@@ -227,7 +227,7 @@ final class Rules {
                     continue;
                 }
                 if (line.startsWith("max=")) {
-                    maxGeneric = Math.max(1, Math.min(500, Integer.parseInt(line.substring(4).trim())));
+                    maxGeneric = parseMax(line.substring(4).trim());
                     continue;
                 }
                 int i = line.indexOf(':');
@@ -245,6 +245,16 @@ final class Rules {
 
     private static String[][] newStringArray(int n) {
         return new String[n][];
+    }
+
+    /** 解析 max=N。写错了就用默认值，不让整份字典跟着失效。 */
+    private static int parseMax(String raw) {
+        try {
+            return Math.max(1, Math.min(500, Integer.parseInt(raw)));
+        } catch (NumberFormatException e) {
+            System.err.println("[dict] ignored invalid max=" + raw);
+            return MAX_GENERIC_DEFAULT;
+        }
     }
 
     /** 没重复才加入；返回是否真的加了。 */

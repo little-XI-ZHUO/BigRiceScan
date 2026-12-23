@@ -17,6 +17,7 @@ BigRiceScan-dict.txt
 # test / scratch
 __pycache__/
 *.pyc
+*.class
 _test/
 *.log
 

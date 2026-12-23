@@ -89,14 +89,14 @@ final class Boot {
 
     private volatile boolean appDone, finalized, stopped;
     private volatile long lastActivity;
-    private int webTargets;
+    private volatile int webTargets;
 
     // ---- 进度 ----
     private final Progress progress = new Progress();
     /** 本轮扫描开始时线程池的已完成任务数（池是复用的，要减基线）。 */
     private long scanBaseline = -1;
     /** 已经算过总数的扫描任务数（taskList 是累加的，只算新增的）。 */
-    private int seenTasks;
+    private volatile int seenTasks;
     /** 本轮已完成的 Web 检测数。 */
     private volatile long auditDone;
     /** 缓存的控制器实例（FXML 事件处理器里挖出来的）。 */
@@ -555,7 +555,8 @@ final class Boot {
             f.setAccessible(true);
             java.util.List<?> tasks = (java.util.List<?>) f.get(c);
             long total = 0;
-            for (int i = seenTasks; i < tasks.size(); i++) {
+            int upto = tasks.size();
+            for (int i = seenTasks; i < upto; i++) {
                 Object t = tasks.get(i);
                 Collection<?> ips = (Collection<?>) fieldOf(t, "ips");
                 Collection<?> ports = (Collection<?>) fieldOf(t, "ports");
@@ -564,7 +565,7 @@ final class Boot {
                 }
                 total += ports != null ? (long) ips.size() * ports.size() : ips.size();
             }
-            seenTasks = tasks.size();
+            seenTasks = upto;
             if (total > 0) {
                 progress.setScanTotal(total);
             }

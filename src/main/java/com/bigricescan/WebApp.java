@@ -56,8 +56,9 @@ public class WebApp extends PortScan {
             if (in == null) {
                 return null;
             }
-            Image img = new Image(in);
-            return edge > 0 ? new Image(WebApp.class.getResourceAsStream("/brand/icon" + size + ".png"), edge, edge, true, true) : img;
+            return edge > 0
+                    ? new Image(WebApp.class.getResourceAsStream("/brand/icon" + size + ".png"), edge, edge, true, true)
+                    : new Image(in);
         } catch (Exception e) {
             return null;
         }

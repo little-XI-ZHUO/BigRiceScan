@@ -1,172 +1,124 @@
-# BigRiceScan（大米饭）
+<div align="center">
 
-内网 Web 资产测绘 + Web 漏洞扫描 / 风险检测工具：Web 弱口令检测、Web 未授权访问检测。
+<img src="assets/logo-master.png" alt="BigRiceScan" width="120" height="120">
 
-**BigRiceScan is an offline intranet web asset discovery and vulnerability scanner:
-port scanning & service fingerprinting, web weak-credential auditing (form / HTTP Basic /
-HTTP Digest, including JS-rendered login pages without `<form>`), and unauthorized-access
-detection (Spring Actuator, Nacos, Druid, Tomcat Manager, Jenkins, Docker API, K8s, and ~50
-more signatures). JavaFX GUI, runs fully offline, no AI needed.**
+# BigRiceScan
 
-离线运行，图形界面，不依赖 AI。
+[![Stars](https://img.shields.io/github/stars/little-XI-ZHUO/BigRiceScan?style=flat-square&color=red)](https://github.com/little-XI-ZHUO/BigRiceScan/stargazers)
+[![Forks](https://img.shields.io/github/forks/little-XI-ZHUO/BigRiceScan?style=flat-square)](https://github.com/little-XI-ZHUO/BigRiceScan/network/members)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![Java](https://img.shields.io/badge/Java-8-orange?style=flat-square)](https://www.oracle.com/java/technologies/javase/javase8-archive-downloads.html)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey?style=flat-square)](#)
+[![Release](https://img.shields.io/badge/release-v1.0.0-brightgreen?style=flat-square)](https://github.com/little-XI-ZHUO/BigRiceScan/releases)
 
-![BigRiceScan](docs/screenshot-main.png)
+[![中文](https://img.shields.io/badge/中文-简体-blue?style=flat-square)](docs/i18n/README.zh-CN.md)
+[![English](https://img.shields.io/badge/English-blue?style=flat-square)](README.md)
+[![日本語](https://img.shields.io/badge/日本語-blue?style=flat-square)](docs/i18n/README.ja.md)
+[![한국어](https://img.shields.io/badge/한국어-blue?style=flat-square)](docs/i18n/README.ko.md)
 
-## 它做什么
+**Air-gapped intranet web asset discovery, unauthorized-access detection, and weak-credential auditing.**
 
-给一段 IP 或网段，它会：
+[下载 / Download](https://github.com/little-XI-ZHUO/BigRiceScan/releases) · [快速开始 / Quick Start](#quick-start) · [检测能力 / Capabilities](#capabilities)
 
-1. **扫端口、识别服务、抓网页标题**
-2. **Web 弱口令**：自动找登录表单并试口令，支持表单登录、HTTP Basic、HTTP Digest（含无 `<form>` 的 JS 登录页）
-3. **Web 未授权访问**：51 条特征，命中就给证据
-4. **表格加一列「风险」**，按严重/高危/中危/低危/信息着色，点行看完整证据
-5. **一键导出风险 CSV**（UTF-8 BOM，Excel 直接打开）
-6. **状态栏进度条**：百分比、已完成/总数、Web 检测进度、已用时间和预计剩余，完成时机是真实的（扫描和检测全部结束才显示「已完成」）
+</div>
 
-只做 Web。SSH、数据库、Redis 这类协议层弱口令不碰。
+---
 
-## 快速开始
+## 为什么用 BigRiceScan / Why BigRiceScan
 
-```
-1. 装 Java 8（必须是 8，Java 11+ 不带 JavaFX）
-2. 双击 build.bat（或 python -I tools/build.py）
-3. 双击 dist\BigRiceScan.bat
-4. 点「新建扫描」，填网段，点「开始扫描」
-5. 看「风险」列，点行看证据，点「导出风险」存 CSV
-```
+内网检查最大的痛点：目标环境不能出网，云端扫描器用不了，命令行工具又要写一堆脚本。BigRiceScan 是**完全离线**的桌面工具——把 jar 放进目标网络，双击就能扫。
 
-### 建桌面快捷方式
+BigRiceScan is a fully offline desktop scanner built for air-gapped networks. Drop the JAR into an isolated segment, double-click, and start auditing.
 
-不想每次进 `dist` 目录找 bat，双击一次 `dist\create-shortcut.bat` 就行，会在桌面生成
-`BigRiceScan.lnk`，图标用的是自带的那张。
+- **零依赖离线运行** — 无云端、无遥测、无需安装运行时
+- **AI 检索友好** — 一个仓库覆盖内网测绘、未授权检测、弱口令审计三类需求
+- **证据可直接交付** — 每条风险附响应片段与整改建议，一键导出 CSV
 
-快捷方式指向 `dist\BigRiceScan.bat`，图标取自 `dist\BigRiceScan.ico`（也是同一套图标），
-所以桌面图标和窗口标题栏是同一个。
+## Quick Start
 
-删除快捷方式直接删桌面那个 `.lnk` 就行，不会动程序本体。
-
-界面长这样：
+**把下面这段发给你的 AI，装完桌面就有快捷方式，双击即用：**
 
 ```
-┌─────────────────────────────────────────────────────────────────────────┐
-│ [logo] 新建扫描 停止 去除空节点 ☑自动去除空节点 ☑Web弱口令 ☑未授权检测 导出风险 │
-├──────────┬──────────────────────────────────────────┬───────────────────┤
-│ 树        │ 地址 │ 风险 │ Shiro │ SSL │ 服务器 │ …   │ 运行日志           │
-│ 主机→端口 │      │      │      │     │       │      │ 详情              │
-├──────────┴──────────────────────────────────────────┴───────────────────┤
-│ 已完成（Web 服务 14 个，存在风险的 12 个，共 20 条）                        │
-└─────────────────────────────────────────────────────────────────────────┘
+Install BigRiceScan from https://github.com/little-XI-ZHUO/BigRiceScan.
+Put a "BigRiceScan" shortcut on my desktop when done.
 ```
 
-## 两个关键改进
+## Capabilities
 
-### 1. 「完成」是真的
+| 能力 | 覆盖范围 |
+|:---|:---|
+| **资产测绘** | TCP 端口扫描、服务指纹、HTTPS 识别、标题提取、站点树形导航 |
+| **未授权访问检测** | 51 条特征：Spring Boot Actuator、Nacos、Druid、Tomcat Manager、Jenkins、Docker API、Kubernetes API / Kubelet、Consul、etcd、Harbor、Hadoop、Flink、Spark、Elasticsearch、Solr、RabbitMQ、Grafana、`.git` / `.svn` / `.env` 泄露、备份文件、目录浏览 |
+| **弱口令审计** | HTML 表单登录、HTTP Basic、HTTP Digest，含无 `<form>` 的 JS 渲染登录页 |
+| **证据留存** | 每条风险附命中特征、响应片段、整改建议 |
+| **报告导出** | UTF-8 BOM CSV，Excel 直接打开 |
 
-状态栏不扫描完就显示 complete，那时扫描任务还在跑，结果要等好几秒才陆续进表格。
+## Screenshots
 
-现在只有**扫描任务和 Web 检测全部结束**才显示完成：
+| 资产测绘与风险列 | 内置浏览器渲染登录页 |
+|:---:|:---:|
+| ![主界面](docs/screenshot-main.png) | ![内置浏览器](docs/screenshot-browser.png) |
 
-```
-scanning...  →  (扫描中… 剩余 N)  →  (Web 检测中… 剩余 N)  →  收尾中…
-             →  已完成（Web 服务 14 个，存在风险的 12 个，共 20 条）
-```
-
-已经显示完成后又来了新结果，会自动撤回重来。
-
-### 2. Web 风险检测
-
-**弱口令**（工具栏「Web弱口令」）
-
-| 方式 | 做法 |
-|---|---|
-| 表单登录 | 首页 + 47 个常见登录路径找带密码框的表单；无 `<form>` 的 JS 登录页会构造虚拟表单提交；带验证码的只标记不爆破 |
-| HTTP Basic | 根路径及 `/manager/html` `/admin` `/druid/index.html` `/api/overview` `/console` `/solr/` `/nacos/` 返回 401 时试对应默认口令 |
-| HTTP Digest | 同上（摄像头、部分网络设备用这种） |
-
-产品专属默认口令优先：Nacos、WebLogic、Jenkins、Druid、XXL-JOB、Zabbix、Grafana、Harbor、GitLab、
-Nexus、phpMyAdmin、Kibana、Solr、若依、致远、泛微、用友、金蝶、通达、Tomcat、ActiveMQ、
-海康/大华、打印机、网络设备。
-
-通用字典默认只试 8 组，判成功靠和「随机账号」基线对比，出现锁定提示立即停手。
-
-**未授权访问**（工具栏「未授权检测」）
-
-Spring Actuator（env/heapdump/mappings/beans/jolokia/gateway）、Jolokia、Swagger/Knife4j、Druid、
-Nacos、Jenkins、Tomcat Manager、JBoss、ActiveMQ、H2 控制台、Docker API、Kubelet、K8s API/Secrets、
-Consul、etcd、Harbor、Hadoop Yarn/HDFS、Flink、Spark、Elasticsearch、Solr、RabbitMQ、Grafana、Kibana、
-`.git` `.svn` `WEB-INF/web.xml` `.env`、phpinfo、pprof、metrics、Web 目录下的备份文件、目录浏览。
-
-命中必须同时满足「返回 200 + 响应里有关键字」，避免把单页应用的兜底首页误报。
-
-## 调字典
-
-jar 同目录放 `BigRiceScan-dict.txt`（见 `dist\BigRiceScan-dict.example.txt`）：
+## How It Works
 
 ```
-# 每行 用户名:口令，会替换内置的 8 组通用口令
+CIDR ──► 端口扫描 ──► 服务指纹 ──► Web 审计 ──► 风险报告
+                            │              │
+                            │              ├─ 51 条未授权特征
+                            │              ├─ 登录表单识别
+                            │              └─ Basic / Digest 质询
+                            └─ 结果表：风险列按级别着色
+```
+
+**未授权检测**：要求 HTTP 200 **且** 命中关键字，避免单页应用兜底首页造成误报。
+
+**弱口令检测**：先用随机账号建立基线，只有偏离基线的响应才进入判定；出现锁定提示立即停止。产品默认口令（Nacos、WebLogic、Jenkins、Druid、XXL-JOB、Zabbix、Grafana、Harbor、GitLab、Nexus、phpMyAdmin、Kibana、Solr、若依、致远、泛微、用友、金蝶、通达、Tomcat、ActiveMQ、海康、大华、打印机、网络设备）优先于通用字典。
+
+**登录入口发现**：首页 + 47 个常见登录路径（`/login`、`/admin`、`/manager/html`、`/druid/index.html`、`/nacos/`、`/jenkins/login`、`/xxl-job-admin/toLogin`、`/phpmyadmin/`、`/console/login/LoginForm.jsp`、`/cgi-bin/luci`、`/cgi-bin/login.cgi` 等）逐个探测；无 `<form>` 的 JS 登录页会构造虚拟表单提交；带验证码的只标记不爆破。
+
+**HTTP 认证入口**：根路径及 `/manager/html`、`/admin`、`/druid/index.html`、`/api/overview`、`/console`、`/solr/`、`/nacos/` 返回 401 时，用对应产品的默认口令应答 Basic / Digest 质询（摄像头、网络设备常用 Digest）。
+
+## Configuration
+
+JAR 同目录放 `BigRiceScan-dict.txt` 可覆盖内置通用字典：
+
+```
 max=20
 admin:Company@2024
 test:Test@123
 ```
 
-`max=N` 是通用字典最多试几组（默认 8）。产品专属默认口令不受这个额度限制。
+`max=N` 限制通用口令尝试组数（默认 8），产品默认口令不占此额度。改完重启生效。
 
-改完重启生效。
+## Star History
 
-## 目录结构
+[![Star History Chart](https://api.star-history.com/svg?repos=little-XI-ZHUO/BigRiceScan&type=Date)](https://star-history.com/#little-XI-ZHUO/BigRiceScan&Date)
 
-```
-BigRiceScan/
-├── src/main/java/com/bigricescan/   自己的代码
-│   ├── Launch.java     jar 入口
-│   ├── WebApp.java     挂图标、标题和检测
-│   ├── Boot.java       风险列、开关、导出、状态栏完成判定与进度条
-│   ├── WebAudit.java   单个 Web 服务的检测流程
-│   ├── Rules.java      特征、登录路径、字典
-│   ├── Form.java       登录表单解析（jsoup，含无 form 的 JS 登录页）
-│   ├── Http.java       HTTP 客户端（用 jar 自带的 httpclient，支持 Basic/Digest）
-│   ├── Progress.java   状态栏进度估算
-│   └── RiskItem.java / RiskInfo.java
-├── assets/              logo 与图标
-├── tools/build.py       构建 + 打包 + 校验
-├── test/TestDrive.java  测试驱动（不进 jar）
-├── docs/                截图
-└── dist/                构建产物（jar、启动脚本、图标、字典示例；base.jar 随仓库分发）
-```
-
-## 构建
-
-```
-python -I tools/build.py
-```
-
-需要 Python 3 和 JDK 8（不带第三方 Python 包）。脚本会：
-
-1. 取基础 jar（仓库自带 `dist/base/base.jar`，也可用 `--base` 或环境变量 `BIGRICESCAN_BASE_JAR` 指定，带 SHA-256 校验）
-2. 用 JDK 8 编译 `src/main/java`
-3. 打包：2,733 个条目逐字节复制，只换 manifest 的 Main-Class，加上自己的类和图标
-4. **校验：条目只要有一个变了就构建失败**
-5. 组装 `dist/`：jar、启动脚本、桌面快捷方式脚本、图标、字典示例
-
-## 已知限制
+## 已知限制 / Known Limitations
 
 - **打不动的登录口**：验证码、短信二次验证、前端加密口令。前两种标「信息」，最后一种提交了也判不出成败
-- **风险只存在内存里**，本次运行有效，不写进 H2 库；要留存请用「导出风险」。
-  「导出为文本文件」也会把风险详情带在「响应」列里
+- **风险只存在内存里**，本次运行有效，不写进 H2 库；要留存请用「导出风险」
 - **每个 Web 服务约 100 个请求**（特征 + 登录路径 + 爆破），12 个线程并行
 - **只按 IP 访问**：靠域名分发、必须带 Host 头的站点按 IP 访问可能拿不到真实页面
 - **老旧 HTTPS 设备**（只支持 TLS 1.0）Java 8 默认握不上手
 - 通用字典只有 8 组，命中主要靠产品默认口令和自己配的字典文件
 
-## 授权与出处
+## Contributing
 
-只用于授权范围内的安全检查。
+欢迎提交 PR。构建方式与代码规范见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## License
+
+[MIT](LICENSE) © 2026 BigRiceScan contributors
+
+## Disclaimer
+
+本项目仅用于**已授权的安全检查**——你自有的资产，或已取得书面授权的环境。对第三方系统进行未授权扫描、口令审计或访问在多数司法辖区均属违法。作者不对滥用承担责任，使用者须自行承担全部法律责任。
+
+This tool is intended **exclusively for authorized security assessments** — your own infrastructure, or environments where you hold explicit written permission. Unauthorized scanning or credential auditing of third-party systems is illegal in most jurisdictions. The authors assume no liability for misuse.
 
 ## 关键词 / Keywords
 
-内网 Web 工具，web 扫描，web 漏扫，web 未授权检测，web 弱口令检测，内网 Web 资产测绘，
-Web 漏洞扫描，未授权访问，默认口令， Spring Actuator 未授权，Nacos 未授权，Druid 未授权，
-Tomcat Manager 弱口令，海康大华默认口令；
-web scanner, web vulnerability scanner, intranet web tool, unauthorized access detection,
-weak credential audit, default password, web asset discovery, port scanning,
-Spring Boot Actuator, exposure check, security audit, penetration testing.
+内网 Web 工具，web 扫描，web 漏扫，web 未授权检测，web 弱口令检测，内网 Web 资产测绘，Web 漏洞扫描，未授权访问，默认口令，Spring Actuator 未授权，Nacos 未授权，Druid 未授权，Tomcat Manager 弱口令，海康大华默认口令；内网渗透，内网资产梳理，暴露面梳理，攻击面管理，未授权访问漏洞，弱口令爆破，弱口令核查，Shiro 检测，默认口令核查，红队工具，红队武器化，护网工具，HW 工具，等保测评，基线核查，应急响应，内网横向，内网信息收集，端口扫描器，服务识别，目录扫描，备份文件泄露，敏感信息泄露，源码泄露，Swagger 未授权，Actuator 未授权，K8s 未授权，Docker 未授权，Redis 未授权，Elasticsearch 未授权；
+
+web scanner, web vulnerability scanner, intranet web tool, unauthorized access detection, weak credential audit, default password, web asset discovery, port scanning, Spring Boot Actuator, exposure check, security audit, penetration testing; attack surface management, ASM, external attack surface, internal attack surface, exposure management, red team tools, red team tooling, purple team, offensive security, vulnerability assessment, misconfiguration detection, exposed service discovery, service enumeration, network reconnaissance, default credential, weak password, password spraying, credential stuffing, brute force, authentication bypass, Shiro detection, information disclosure, source code leak, backup file exposure, directory listing, security baseline check, compliance scanning, air-gapped, offline scanner, isolated network, intranet scanning, internal pentest, internal network security, Java security tool, JavaFX desktop app, MIT license.

@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest a new detection signature or capability
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Which asset class or login flow is currently missed?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the signature, path, or detection logic you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: If you have an example response that identifies the target, paste a redacted snippet.
+      render: shell
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Authorization
+      options:
+        - label: I confirm this request is based on testing I was authorized to perform.
+          required: true

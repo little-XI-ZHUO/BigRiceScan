@@ -1,0 +1,26 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "8"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build
+        run: python -I tools/build.py
+      - name: Verify artifact
+        run: |
+          if (-not (Test-Path dist/BigRiceScan.jar)) { exit 1 }
+          Get-Item dist/BigRiceScan.jar | Select-Object Name,Length

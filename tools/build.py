@@ -115,13 +115,23 @@ def javac_version(javac):
     return (r.stdout + r.stderr).decode("gbk" if os.name == "nt" else "utf-8", "replace").strip()
 
 
+def collect_sources():
+    """All Java sources under src/main/java, recursively, in a stable order."""
+    out = []
+    for root, _, files in os.walk(os.path.join(ROOT, "src", "main", "java")):
+        for f in sorted(files):
+            if f.endswith(".java"):
+                out.append(os.path.join(root, f))
+    return sorted(out)
+
+
 def compile_ext(javac):
     classes = os.path.join(BUILD, "classes")
     if os.path.isdir(classes):
         shutil.rmtree(classes)
     os.makedirs(classes)
     basejar = os.path.join(BUILD, "base.jar")
-    sources = sorted(os.path.join(SRC, f) for f in os.listdir(SRC) if f.endswith(".java"))
+    sources = collect_sources()
     base = [javac, "-encoding", "UTF-8", "-Xlint:-options", "-cp", basejar, "-d", classes]
     jdk8 = javac_version(javac).startswith("javac 1.8")
     flags = ["-source", "1.8", "-target", "1.8"] if jdk8 else ["--release", "8"]
@@ -145,6 +155,15 @@ def package(classes, pristine):
     zin = zipfile.ZipFile(io.BytesIO(pristine))
     out = io.BytesIO()
     icons = os.path.join(ASSETS, "icons")
+    src_root = os.path.join(ROOT, "src", "main", "java")
+    # Class files we compiled ourselves. Their archive paths mirror the source tree,
+    # so com/webfinder/... and com/bigricescan/... both land where they belong.
+    own = {}
+    for root, _, files in os.walk(classes):
+        for f in sorted(files):
+            if f.endswith(".class"):
+                rel = os.path.relpath(os.path.join(root, f), classes).replace(os.sep, "/")
+                own[rel] = os.path.join(root, f)
     with zipfile.ZipFile(out, "w") as zout:
         for info in zin.infolist():
             if info.filename == "META-INF/MANIFEST.MF":
@@ -152,11 +171,14 @@ def package(classes, pristine):
                 zi.compress_type = zipfile.ZIP_DEFLATED
                 zout.writestr(zi, MANIFEST.encode("utf-8"))
                 continue
+            if info.filename in own:
+                # Rebuilt from recovered source; replaces the upstream bytecode.
+                zout.write(own[info.filename], info.filename, compress_type=zipfile.ZIP_DEFLATED)
+                continue
             zout.writestr(info, zin.read(info.filename), compress_type=info.compress_type)
-        for root, _, files in os.walk(classes):
-            for f in sorted(files):
-                if f.endswith(".class"):
-                    zout.write(os.path.join(root, f), "com/bigricescan/" + f, compress_type=zipfile.ZIP_DEFLATED)
+        for rel, path in sorted(own.items()):
+            if rel not in zin.namelist():
+                zout.write(path, rel, compress_type=zipfile.ZIP_DEFLATED)
         for f in sorted(os.listdir(icons)):
             if f.endswith(".png"):
                 zout.write(os.path.join(icons, f), "brand/" + f, compress_type=zipfile.ZIP_DEFLATED)
@@ -169,13 +191,16 @@ def verify(new, pristine):
     old = {i.filename: (i.CRC, i.file_size) for i in a.infolist()}
     newm = {i.filename: (i.CRC, i.file_size) for i in b.infolist()}
     mf = "META-INF/MANIFEST.MF"
-    missing = [n for n in old if n != mf and n not in newm]
-    changed = [n for n in old if n != mf and n in newm and old[n] != newm[n]]
+    # Classes rebuilt from recovered source replace upstream bytecode by design.
+    rebuilt = {n for n in newm if n.startswith(("com/webfinder/", "com/bigricescan/"))}
+    checked = [n for n in old if n != mf and n not in rebuilt]
+    missing = [n for n in checked if n not in newm]
+    changed = [n for n in checked if n in newm and old[n] != newm[n]]
     added = sorted(n for n in newm if n not in old)
     bad = b.testzip()
     ok = not missing and not changed and added and bad is None
-    say("base entries %d | identical %d | changed %d | missing %d"
-        % (len(old), len(old) - 1 - len(changed) - len(missing), len(changed), len(missing)))
+    say("base entries %d | checked %d | rebuilt %d | changed %d | missing %d"
+        % (len(old), len(checked), len(rebuilt), len(changed), len(missing)))
     say("added by %s: %d files" % (APP_NAME, len(added)))
     if not ok:
         raise SystemExit("VERIFY FAILED missing=%s changed=%s corrupt=%s" % (missing, changed, bad))
@@ -291,8 +316,26 @@ def main():
 
     if not skip_dist:
         assemble_dist()
+        install_shortcut()
         say("dist folder ready: " + DIST)
     say("=== done ===")
+
+
+def install_shortcut():
+    """Drop a BigRiceScan shortcut on the desktop so the user just double-clicks it."""
+    script = os.path.join(DIST, "create-shortcut.ps1")
+    if not os.path.isfile(script):
+        return
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                            "-File", script], capture_output=True)
+        out = (r.stdout + r.stderr).decode("gbk" if os.name == "nt" else "utf-8", "replace").strip()
+        if r.returncode == 0:
+            say("desktop shortcut ready")
+        else:
+            say("shortcut not created: " + out)
+    except Exception as e:
+        say("shortcut not created: " + str(e))
 
 
 if __name__ == "__main__":
