@@ -11,11 +11,18 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: zulu
-          java-version: "8"
-          java-package: fx
+      - name: Set up JDK 8 with JavaFX
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $meta = Invoke-RestMethod -Uri 'https://api.azul.com/zulu/download/community/v1.0/bundles/latest/?jdk_version=8&bundle_type=jdk&features=fx&ext=zip&os=windows&arch=x86&hw_bitness=64' -TimeoutSec 120
+          $zip = Join-Path $env:RUNNER_TEMP 'jdk8fx.zip'
+          Invoke-WebRequest -Uri $meta.url -OutFile $zip -TimeoutSec 600
+          $dest = Join-Path $env:RUNNER_TEMP 'jdk8fx'
+          Expand-Archive -Path $zip -DestinationPath $dest -Force
+          $jdkHome = (Get-ChildItem -Path $dest -Directory | Select-Object -First 1).FullName
+          "JAVA_HOME=$jdkHome" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "$jdkHome\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          & "$jdkHome\bin\java.exe" -version
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -25,13 +32,13 @@ jobs:
         run: |
           if (-not (Test-Path dist/BigRiceScan.jar)) { exit 1 }
           Get-Item dist/BigRiceScan.jar | Select-Object Name,Length
-      - name: Smoke test (launch and check main class loads)
+      - name: Smoke test
         run: |
           $job = Start-Process -FilePath "java" -ArgumentList "-jar","dist/BigRiceScan.jar" -PassThru -WindowStyle Hidden
-          Start-Sleep -Seconds 20
+          Start-Sleep -Seconds 25
           if ($job.HasExited) {
             Write-Output "process exited with code $($job.ExitCode)"
             exit 1
           }
           Write-Output "process alive pid=$($job.Id)"
-          Stop-Process -Id $job.Id -Force
+          taskkill /PID $job.Id /F
