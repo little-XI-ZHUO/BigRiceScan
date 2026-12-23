@@ -15,12 +15,23 @@ jobs:
         with:
           distribution: zulu
           java-version: "8"
+          java-package: fx
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Build
-        run: python -I tools/build.py
+        run: python -I tools/build.py --skip-dist
       - name: Verify artifact
         run: |
           if (-not (Test-Path dist/BigRiceScan.jar)) { exit 1 }
           Get-Item dist/BigRiceScan.jar | Select-Object Name,Length
+      - name: Smoke test (launch and check main class loads)
+        run: |
+          $job = Start-Process -FilePath "java" -ArgumentList "-jar","dist/BigRiceScan.jar" -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 20
+          if ($job.HasExited) {
+            Write-Output "process exited with code $($job.ExitCode)"
+            exit 1
+          }
+          Write-Output "process alive pid=$($job.Id)"
+          Stop-Process -Id $job.Id -Force
